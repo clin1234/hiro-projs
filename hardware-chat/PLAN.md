@@ -46,13 +46,14 @@ For example, if the ultrasonic test fails against a known target, the hardware s
 
 Expose named operations such as `read_distance`, `read_imu`, `set_led` and `move_joint`. For every browser or model command, the Pico resolves all affected pins, validates arguments and joint limits, then checks current health **before the first read, write or PWM update**. Reject an entire compound action if any required signal is unavailable. An LED helper must declare every channel it actually writes, including channels it turns off. Omit unavailable tools or choices from the model’s tool list where possible. Firmware rejects blocked operations even if the model emits a stale call, the browser reconnects, or a caller supplies a pin number directly. Only the separate operator-run diagnostic flow can retest a pin and restore it after a pass.
 
-## 5. Limit each Cortex response to 30 seconds of local runtime
+## 5. Limit each Cortex response to 30 seconds of processing
 
-The Cortex (Pico 2 W) has **30,000 ms total per user query**, excluding only time spent waiting for the LLM to respond. Start a monotonic timer when the board accepts the query. Finish when all actions have ended and the board has handed the final response frame to BLE or recorded a terminal failure for recovery. Use one cumulative budget across all tool calls, retries and model follow-ups.
+The Cortex (Pico 2 W) has **30,000 ms per user query, excluding LLM response waits and tool calls**. Start a monotonic timer when the board accepts the query. Finish when all actions have ended and the board has handed the final response frame to BLE or recorded a terminal failure for recovery. Use one cumulative budget for the entire turn. Each pause preserves the remaining time across retries and model follow-ups.
 
-- Count prompt construction, DNS and TLS setup, request transmission, response processing, sensor waits, motion, retry delays and BLE output.
-- After sending each model request, exclude only intervals spent waiting for response bytes, including gaps between chunks. Resume counting while processing bytes or doing other work. Apply a separate finite network timeout so a silent endpoint eventually returns an error.
-- Limit each blocking operation and motion step to the remaining budget. Reserve time to stop motion, discard pending work and report the outcome. If the next step cannot fit, end the turn with a timeout by the 30-second limit. Report completed actions and ignore late replies for that request ID.
+- Count prompt construction, DNS and TLS setup, model request transmission, response parsing, network retry delays and final BLE output.
+- Pause while waiting for model response bytes, including gaps between chunks. Resume when processing resumes. Keep a separate network timeout for a silent endpoint.
+- Pause for each tool call from dispatch through validation, execution and result collection. This includes sensor waits, servo motion and any retries inside the tool. Resume the timer when the tool returns, fails or is cancelled. Keep each tool’s own limits and Stop handling active throughout the call.
+- Before starting more work, reserve enough time to report the outcome. Bound each counted operation by the remaining budget. If it cannot fit, discard pending work and report a timeout within 30,000 ms of counted processing. Ignore late replies for that request ID.
 
 ## 6. Build the chat website
 
@@ -72,7 +73,8 @@ Show the signal, GPIO, status and reason, with separate actions for guided check
 
 ## Acceptance checks
 
-- Use a controlled clock and two model waits of 20 seconds each. A turn with 12 seconds of local work should finish in 52 seconds of wall time. Attempt a longer gait across multiple tool calls and verify that motion ends and the Cortex reports a timeout within 30,000 ms of cumulative local runtime. Verify that a stalled endpoint reaches its separate network timeout.
+- With a controlled clock, simulate 12 seconds of counted processing, two 20-second model waits and tool calls lasting 18 and 17 seconds. Verify the turn completes in 87 seconds of wall time with only 12 seconds charged. Keep sending locked through both calls and the final reply.
+- Use 28 seconds of processing before a tool call and attempt another 3 seconds afterward. Verify the Cortex reports a timeout within the remaining 2 seconds. Repeat with a failed tool to check that timing resumes. Verify a stalled endpoint and a stalled tool each reach their own timeout.
 - On desktop and mobile, check the conversation layout, multiline composer and diagnostics panel. Double-click Send, press Enter repeatedly and attempt a second query over BLE while the first is running. Verify one accepted query, no queued sends and no duplicate movement.
 - Split a reply across BLE frames, reconnect during a tool call and deliver a stale completion event. Verify sending stays locked until the matching final result is displayed. Repeat with Stop, local timeout, endpoint error and board reset. Verify each path restores submission once and preserves any unsent draft.
 - Compile for Pico 2 W and verify a chat exchange with the configured endpoint while the browser is connected. Verify diagnostic status is still available with Wi-Fi disconnected.
