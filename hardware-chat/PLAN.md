@@ -4,7 +4,7 @@ Build a sketch and a browser control panel for the **MechSoul Raspberry Pi Pico 
 
 ## 1. Connect the Pico to an OpenAI-compatible endpoint
 
-Use `<ArduinoHttpClient.h>` for HTTP and `<ArduinoJson.h>` to encode requests and parse replies. Configure the scheme, host, port, complete request path (default `/v1/chat/completions`), model and optional bearer token on the Pico. Keep secrets in untracked local configuration. Construct `HttpClient` with the Pico’s `BearSSL::WiFiClientSecure` for HTTPS, a trusted CA and valid time for certificate checks. Use `WiFiClient` for an explicitly configured HTTP endpoint on the local network. [ArduinoHttpClient](https://github.com/arduino-libraries/ArduinoHttpClient) · [Arduino-Pico TLS](https://arduino-pico.readthedocs.io/en/latest/bearssl-client-secure-class.html)
+Use `<ArduinoHttpClient.h>` for HTTP and `<ArduinoJson.h>` to encode requests and parse replies. Load the endpoint URL, model and optional API key from the Cortex’s saved website settings. Parse the URL into scheme, host, port and request path, and use the key as a bearer token when present. Construct `HttpClient` with the Pico’s `BearSSL::WiFiClientSecure` for HTTPS, a trusted CA and valid time for certificate checks. Use `WiFiClient` for an explicitly configured HTTP endpoint on the local network. Default to HTTPS for providers that require API keys. [ArduinoHttpClient](https://github.com/arduino-libraries/ArduinoHttpClient) · [Arduino-Pico TLS](https://arduino-pico.readthedocs.io/en/latest/bearssl-client-secure-class.html)
 
 POST JSON with `model`, `messages` and `stream: false`. Add the current system message on every request. Parse `choices[0].message` for text or structured `tool_calls`. Only advertise tools when the endpoint supports them. For a tool call, validate the name and arguments against the board’s current permissions, execute each accepted call once, and return the result with its `tool_call_id`. Model prose can be displayed directly and never triggers GPIO. Bound the conversation, response bytes, timeouts and number of follow-ups. On a transport error, non-2xx status or incomplete response, report the error before dispatching any calls from that response. [Chat Completions](https://platform.openai.com/docs/api-reference/chat/create) · [ArduinoJson](https://arduinojson.org/v7/api/json/deserializejson/)
 
@@ -57,18 +57,18 @@ The Cortex (Pico 2 W) has **30,000 ms per user query, excluding LLM response wai
 
 ## 6. Reach the Cortex over Wi-Fi
 
-Serve the same chat and diagnostics panel from the Pico on both Wi-Fi interfaces. Bundle the HTML, CSS and JavaScript in flash so a phone or laptop can open the page with no internet connection. Keep the GitHub Pages version available for Web Bluetooth.
+Serve the same chat, settings and diagnostics panel from the Pico on both Wi-Fi interfaces. Bundle the HTML, CSS and JavaScript in flash so a phone or laptop can open the page with no internet connection. Keep the GitHub Pages version available for Web Bluetooth.
 
 | Connection | How to connect | What the Cortex does |
 | --- | --- | --- |
 | **Existing Wi-Fi** (station) | Join the same 2.4 GHz network as the Cortex or use a device on the same reachable LAN. Open the board’s LAN URL. | Use `WiFi.begin()` with the configured network credentials, obtain a DHCP lease and report the actual `WiFi.localIP()` over USB serial and BLE. Use this connection to reach a local or cloud LLM. |
-| **Cortex hotspot** (SoftAP) | In normal Wi-Fi settings, join `Cortex-XXXX` using the board’s own passphrase, stay connected if the device reports no internet, and open `http://192.168.42.1/`. | Use a unique SSID suffix and per-device WPA2 passphrase. Configure the AP address with `WiFi.softAPConfig()`, start it with `WiFi.beginAP()` and provide DHCP. If the LAN already uses that subnet, choose a separate subnet. Report the actual URL from `WiFi.softAPIP()` over USB serial and BLE. |
+| **Cortex hotspot** (SoftAP) | In normal Wi-Fi settings, join `Cortex-XXXX` using the board’s own passphrase, stay connected if the device reports no internet, and open `http://192.168.42.1/` to reach the HTTPS setup page. | Use a unique SSID suffix and per-device WPA2 passphrase. Configure the AP address with `WiFi.softAPConfig()`, start it with `WiFi.beginAP()` and provide DHCP. If the LAN already uses that subnet, choose a separate subnet. Report the actual URL from `WiFi.softAPIP()` over USB serial and BLE. |
 
 The hotspot provides direct access without a router. Label it **Cortex hotspot** in the UI. Wi-Fi Direct (P2P) uses peer discovery and group negotiation. The Arduino-Pico interface used here exposes a conventional access point. [Pico wireless features](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html) · [Wi-Fi Direct protocol](https://developer.android.com/develop/connectivity/wifi/wifi-direct)
 
 ### Startup and connection loss
 
-Keep the router credentials and hotspot passphrase in local, untracked device configuration. Support station only, hotspot only and both together. For both, start with `WiFi.mode(WIFI_AP_STA)`, attempt the station connection with a deadline, then start the hotspot on the station’s channel. In this mode, start the protected hotspot independently if the station credentials are missing or the router is unreachable. If hotspot startup fails, keep a working station connection and report the error. Leave BLE diagnostics available throughout.
+Load the station and hotspot credentials from the last saved settings. Use the board’s original per-device hotspot credentials when no valid hotspot settings exist. Support station only, hotspot only and both together. For both, start with `WiFi.mode(WIFI_AP_STA)`, attempt the station connection with a deadline, then start the hotspot on the station’s channel. In this mode, start the protected hotspot independently if the station credentials are missing or the router is unreachable. If hotspot startup fails, keep a working station connection and report the error. Leave BLE diagnostics available throughout.
 
 Arduino-Pico 6.4.0 includes a concurrent-mode example, while its Wi-Fi guide still lists combined mode as unsupported. Verify both addresses on the Pico 2 W with BLE and all servos active before enabling concurrent mode by default. Keep both standalone modes selectable in device configuration. [6.4.0 example](https://github.com/earlephilhower/arduino-pico/blob/6.4.0/libraries/WiFi/examples/WiFiAPSTA/WiFiAPSTA.ino) · [Wi-Fi guide](https://arduino-pico.readthedocs.io/en/latest/wifi.html)
 
@@ -76,7 +76,7 @@ Show the station, hotspot and LLM connection states separately. With only the ho
 
 ### Use the same controls over Wi-Fi and BLE
 
-Use a local `WiFiServer` and same-origin requests for the Pico-hosted page. Pair a browser once with a device-specific code from local setup and require the resulting session for controls. Reconnect over Wi-Fi without a USB or Bluetooth session. Keep Wi-Fi passwords and model keys out of the page, API responses and logs. Give chat and Stop separate HTTP requests that return promptly. Poll for progress and the final result by boot ID and request ID. Keep the local server responsive while the outbound LLM request is pending.
+Use a local `BearSSL::WiFiServerSecure` and same-origin HTTPS requests for the Pico-hosted page. Pair a browser once with a device-specific code from local setup and require the resulting session for controls. Reconnect over Wi-Fi without a USB or Bluetooth session. Return only the configured status of each saved secret. Give chat and Stop separate HTTPS requests that return promptly. Poll for progress and the final result by boot ID and request ID. Keep the local server responsive while the outbound LLM request is pending.
 
 Route Wi-Fi and BLE commands through one board-wide dispatcher. Share the active turn, pin permissions, duplicate detection, timing rules and teardown status across both transports. If the controlling session loses contact during an action, use a bounded heartbeat timeout to trigger the same teardown as Stop. Closing a short HTTP request is a normal part of polling.
 
@@ -85,6 +85,28 @@ Route Wi-Fi and BLE commands through one board-wide dispatcher. Share the active
 Add `hardware-chat/index.html` and link it from the root project index when the feature is ready. Reuse the [telegraph page’s Web Bluetooth connection pattern](../ble-telegraph/index.html). Use a project-specific handshake so the page can distinguish the hardware-chat firmware from the telegraph. The firmware imports ArduinoHttpClient, ArduinoJson and the HIRO libraries. Use the same UI and command format for the Pico-hosted Wi-Fi page and the GitHub Pages BLE client. The Pico keeps the endpoint credentials and performs the model request.
 
 Use a responsive layout inspired by Claude and ChatGPT. Center a readable conversation column with right-aligned user messages and left-aligned Cortex replies. Keep a multiline composer at the bottom, with Enter to send and Shift+Enter for a new line. Show the current connection and board address in a compact header and put pin diagnostics in a collapsible panel. Keep the latest reply in view unless the user has scrolled up.
+
+### Configure the Cortex from the website
+
+Open **Settings** from the chat header, including before the first model request. Use the same form on the Cortex-hosted page and the GitHub Pages BLE client. On first boot with no saved network, start the protected Cortex hotspot and offer setup through either connection. The user can configure the board without editing or reflashing the sketch.
+
+| Settings group | Fields | Save behavior |
+| --- | --- | --- |
+| Existing Wi-Fi | SSID and Wi-Fi password | Preserve the exact network name and password. Test association and DHCP before committing the new network. If the test fails, restore the previous connection or reopen the setup hotspot. |
+| Cortex hotspot | Hotspot SSID and password | Keep a separate name and passphrase for direct access. Show the new network name and reconnect instructions before restarting the hotspot. |
+| OpenAI-compatible provider | Endpoint URL, API key and model ID | Accept a full chat-completions URL or append `/chat/completions` to a base URL ending in `/v1`. Use `/v1/chat/completions` for a bare origin. Preserve custom paths and model IDs. Allow an empty key for providers that support unauthenticated requests. |
+
+Each group has its own **Save** action. Validate fields in the browser and on the Cortex, including sizes, supported URL schemes, host, port and required model ID. Show errors beside the relevant field. Apply changes only while the Cortex is idle. Save provider settings even when the endpoint is temporarily offline. Report connection status separately from save status.
+
+On reopening Settings, show the saved SSIDs, endpoint and model. Password and API key inputs start empty with a **Configured** or **Not set** indicator. An untouched field preserves the stored secret. Allow explicit replacement or removal where supported. When the network name or endpoint changes, require a fresh credential choice before using a saved secret with the new destination. Keep passwords and API keys out of URLs, browser storage, logs, prompts, responses and error text. Clear secret inputs after submission.
+
+Require a paired, authorized session for reading or changing settings. Redirect the HTTP landing page to HTTPS. Use a stable device hostname and a per-device certificate covering that name and the setup hotspot address. Supply the trust information with the pairing code so the user can verify the board before entering credentials. For Web Bluetooth, require an authenticated, encrypted connection. The model has no settings tools. [Pico HTTPS server example](https://github.com/earlephilhower/arduino-pico/blob/6.4.0/libraries/WiFi/examples/BearSSL_Server/BearSSL_Server.ino)
+
+### Persist settings across reboots
+
+Reserve a LittleFS partition on the Cortex’s onboard flash. Initialize it when provisioning a blank board. Mount it before starting Wi-Fi or the LLM client on every boot, with automatic formatting disabled. Load and validate the saved configuration, then use it to reconnect and construct the next model request. An empty or unreadable configuration opens setup mode with a diagnostic message. Preserve existing files on a mount error and report that saves are unavailable until storage recovers. [Arduino-Pico file systems](https://arduino-pico.readthedocs.io/en/latest/fs.html)
+
+Send settings changes from either transport to one firmware writer. Merge only the edited group into the latest configuration, reject stale revisions and skip unchanged writes. Write a versioned record to a temporary file outside the web root, close it, read it back and validate it, then atomically rename it over the active file. Confirm **Saved on Cortex** only after the commit succeeds. If the network changes mid-save, reconnect and check the stored revision and result. On failure, keep the previous settings and report the error. [LittleFS commit and rename behavior](https://github.com/littlefs-project/littlefs#other-notes)
 
 ### Use one button for Send and Stop
 
@@ -112,6 +134,9 @@ Show the signal, GPIO, status and reason, with separate actions for guided check
 
 ## Acceptance checks
 
+- From a blank configuration, use the hotspot website to set the station SSID, password, endpoint, API key and model. Power-cycle the Cortex and open the page from a different browser. Verify automatic Wi-Fi reconnection and a successful request to the configured path with the selected model and expected authentication. Repeat a settings update over BLE.
+- Change just the model and verify both credentials still work. Replace and clear the API key, test an unauthenticated local endpoint and verify a changed destination cannot silently receive the previous key. Check that unpaired clients cannot read or edit settings and that saved secrets never appear in returned data or logs.
+- Try a wrong Wi-Fi password, change the hotspot name and reconnect, interrupt a flash write and simulate a mount failure. Verify recovery through a working connection or the setup hotspot. After a restart, check that each setting belongs to a complete saved revision.
 - Join an existing AP, open the reported LAN URL and run chat, diagnostics and Stop from a browser with Bluetooth disabled. Repeat through the Cortex hotspot with the router turned off. Verify the entire page loads offline and test chat against a laptop on the hotspot.
 - Test an incorrect station password, a lost uplink, conflicting subnets and an unreachable LLM. Confirm the panel reports the affected connection and stays usable from the remaining interface. Verify an unpaired browser cannot issue hardware commands.
 - In concurrent mode, reach the panel through both addresses at once. Stop a stalled cloud response from the hotspot and verify the panel still receives the teardown result. Disconnect the controlling browser during movement and verify that the heartbeat timeout halts the robot.
