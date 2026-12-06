@@ -46,14 +46,35 @@ For example, if the ultrasonic test fails against a known target, the hardware s
 
 Expose named operations such as `read_distance`, `read_imu`, `set_led` and `move_joint`. For every browser or model command, the Pico resolves all affected pins, validates arguments and joint limits, then checks current health **before the first read, write or PWM update**. Reject an entire compound action if any required signal is unavailable. An LED helper must declare every channel it actually writes, including channels it turns off. Omit unavailable tools or choices from the model’s tool list where possible. Firmware rejects blocked operations even if the model emits a stale call, the browser reconnects, or a caller supplies a pin number directly. Only the separate operator-run diagnostic flow can retest a pin and restore it after a pass.
 
-## 5. Build the website
+## 5. Limit each Cortex response to 30 seconds of local runtime
+
+The Cortex (Pico 2 W) has **30,000 ms total per user query**, excluding only time spent waiting for the LLM to respond. Start a monotonic timer when the board accepts the query. Finish when all actions have ended and the board has handed the final response frame to BLE or recorded a terminal failure for recovery. Use one cumulative budget across all tool calls, retries and model follow-ups.
+
+- Count prompt construction, DNS and TLS setup, request transmission, response processing, sensor waits, motion, retry delays and BLE output.
+- After sending each model request, exclude only intervals spent waiting for response bytes, including gaps between chunks. Resume counting while processing bytes or doing other work. Apply a separate finite network timeout so a silent endpoint eventually returns an error.
+- Limit each blocking operation and motion step to the remaining budget. Reserve time to stop motion, discard pending work and report the outcome. If the next step cannot fit, end the turn with a timeout by the 30-second limit. Report completed actions and ignore late replies for that request ID.
+
+## 6. Build the chat website
 
 Add `hardware-chat/index.html` and link it from the root project index when the feature is ready. Reuse the [telegraph page’s Web Bluetooth connection pattern](../ble-telegraph/index.html). Use a project-specific handshake so the page can distinguish the hardware-chat firmware from the telegraph. The firmware imports ArduinoHttpClient, ArduinoJson and the HIRO libraries. The static website sends chat text, stop commands and diagnostic confirmations over BLE. The Pico keeps the endpoint credentials and performs the model request.
 
-On connection or reconnection, request the full boot and health snapshot. Show the signal, GPIO, status and reason, with separate actions for guided checks and chat. Disable unavailable controls and show the board’s rejection reason for a blocked request. Use bounded, framed BLE messages and request IDs so split notifications or a retried command cannot trigger a second movement. Keep diagnostic results accessible when the model endpoint is offline.
+Use a responsive layout inspired by Claude and ChatGPT. Center a readable conversation column with right-aligned user messages and left-aligned Cortex replies. Keep a multiline composer at the bottom, with Enter to send and Shift+Enter for a new line. Show connection status in a compact header and put pin diagnostics in a collapsible panel. Keep the latest reply in view unless the user has scrolled up.
+
+### Allow one query at a time
+
+Lock submission immediately on send, before the first BLE write. Disable Send, Enter-to-send, retries and any other query shortcuts. Let the user edit a draft and keep Stop available. The Cortex must also reject a second query as busy until it has finished the entire turn, including all hardware actions and final output. Never queue a second query. A repeated request ID returns the existing status or result without repeating any action.
+
+Show progress in the active reply, for example “Waiting for model”, “Moving left front leg” or “Finishing response”. Keep the lock through every tool call, model follow-up and BLE fragment. Stop requests cancellation and keeps the lock until the board confirms it has stopped. Unlock only after the browser has assembled and displayed the complete reply or a final error, timeout or cancellation for the active request ID. Ignore stale completion events and leave the next draft unsent.
+
+On connection, reconnection or an uncertain send, request the boot ID, full health snapshot, active request ID and last terminal result. Keep sending disabled until the board confirms the current state. Resume an active turn or recover its completed response. If the board rebooted mid-turn or confirms the request never arrived, mark that turn interrupted before enabling submission.
+
+Show the signal, GPIO, status and reason, with separate actions for guided checks and chat. Disable unavailable controls and show the board’s rejection reason for a blocked request. Use bounded, framed BLE messages and request IDs so split notifications or a retried command cannot trigger a second movement. Keep diagnostic results accessible when the model endpoint is offline.
 
 ## Acceptance checks
 
+- Use a controlled clock and two model waits of 20 seconds each. A turn with 12 seconds of local work should finish in 52 seconds of wall time. Attempt a longer gait across multiple tool calls and verify that motion ends and the Cortex reports a timeout within 30,000 ms of cumulative local runtime. Verify that a stalled endpoint reaches its separate network timeout.
+- On desktop and mobile, check the conversation layout, multiline composer and diagnostics panel. Double-click Send, press Enter repeatedly and attempt a second query over BLE while the first is running. Verify one accepted query, no queued sends and no duplicate movement.
+- Split a reply across BLE frames, reconnect during a tool call and deliver a stale completion event. Verify sending stays locked until the matching final result is displayed. Repeat with Stop, local timeout, endpoint error and board reset. Verify each path restores submission once and preserves any unsent draft.
 - Compile for Pico 2 W and verify a chat exchange with the configured endpoint while the browser is connected. Verify diagnostic status is still available with Wi-Fi disconnected.
 - Confirm that boot emits no servo pulses before the operator starts a joint check. With Wi-Fi and BLE active, verify all eight servos can be attached, stop a walking sequence between steps, and invalidate one joint during a gait. Check that no further gait steps or automatic neutral-stance commands run.
 - On a known-good board, exercise all 19 signals. Skip one LED or servo confirmation and verify that it stays unverified. Verify that a single confirmed joint moves only within its calibrated range.
