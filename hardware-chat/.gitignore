@@ -1,0 +1,4 @@
+.device/
+hardware_chat/device.h
+hardware_chat/panel.h
+__pycache__/
