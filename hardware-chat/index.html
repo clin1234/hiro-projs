@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f8f5">
+<title>Cortex · HIRO</title>
+<style>
+:root{color-scheme:light;--ink:#202e2a;--sub:#65736e;--line:#dce1dc;--green:#156c54;--mint:#e6f3ec;--paper:#f7f8f5;--warn:#a4412b;font:15px/1.5 "Inter","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+body{height:100dvh;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border:1px solid transparent;padding:9px 13px;border-radius:12px;font-weight:550;transition:background .15s}
+button:hover:not(:disabled){background:#e9ede8}
+button:disabled{cursor:default;opacity:.49}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #379171;outline-offset:2px}
+button.solid{background:var(--green);color:white}
+button.solid:hover:not(:disabled){background:#0e5341}
+button.outline{border-color:var(--line);background:white}
+button.icon{padding:9px;aspect-ratio:1}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+header,.row,.bar,.brand,.actions,.tag,.net{display:flex;align-items:center;gap:10px}
+header{padding:20px 30px;justify-content:space-between}
+.brand{font-size:21px;letter-spacing:-.7px;font-weight:670;gap:9px}
+.brand .mark{background:#183d33;color:#c8f4d6;border-radius:11px;width:35px;height:35px;display:grid;place-items:center}
+.mark svg{width:24px;height:24px}
+.divider{width:1px;height:20px;background:var(--line);margin:0 6px}
+header .actions{gap:5px}
+#connect{font-size:14px;padding:8px 15px;border-radius:30px}
+#connect.linked{background:var(--mint);color:var(--green);max-width:42vw}
+#linkText{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+main{min-height:0;flex:1;display:flex;flex-direction:column;align-items:center;padding:0 20px}
+#intro{display:none;text-align:center;margin-bottom:28px}
+.empty{justify-content:center;padding-bottom:7vh}
+.empty #intro{display:block}
+.empty #log{display:none}
+#bot{width:156px;height:108px;image-rendering:pixelated;margin:0 auto 12px;display:block}
+h1{font:500 clamp(34px,4.2vw,49px)/1.16 Georgia,serif;letter-spacing:-1.6px}
+#intro p{color:var(--sub);margin-top:11px;letter-spacing:.05px}
+#log{flex:1;min-height:0;overflow:auto;width:100%;padding:22px 5px;scrollbar-width:thin}
+#timeline,.composer{width:min(100%,756px);margin-inline:auto}
+.message{max-width:100%;margin-bottom:25px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.72;font-size:16px}
+.user{margin-left:auto;width:fit-content;max-width:85%;background:#e5ede7;border-radius:20px 20px 4px 20px;padding:10px 17px}
+.answer .label{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;color:var(--green);margin-bottom:6px}
+.answer .pending{color:var(--sub);display:flex;align-items:center;gap:9px}
+.pending:before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid #cbd9d0;border-top-color:var(--green);animation:spin .85s infinite linear}
+@keyframes spin{to{transform:rotate(360deg)}}
+.composer{flex:none;padding:10px 0 18px}
+#compose{background:white;border:1px solid #d4dbd5;box-shadow:0 8px 28px #243c3110,0 2px 4px #243c3105;border-radius:23px;padding:17px 16px 13px;transition:border-color .2s}
+#compose:focus-within{border-color:#80af9d}
+textarea{background:none;display:block;width:100%;border:0;resize:none;max-height:25vh;min-height:60px;padding:1px 5px 6px;font-size:17px;line-height:1.52}
+textarea:focus-visible{outline:0}
+textarea::placeholder{color:#888f8b}
+.bar{gap:6px;margin-top:8px}
+.bar button{font-size:13px;color:#556660;min-height:36px;gap:6px;padding:6px 9px}
+#devices{border:1px solid #dce3de;border-radius:18px}
+#modelLabel{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:200px}
+#model{min-width:0}
+#submit{margin-left:auto;border-radius:50%;background:#185f4b;color:white;width:41px;height:41px;flex:none;opacity:1}
+#submit:hover:not(:disabled){background:#104635}
+#submit:disabled{background:#e4eae5;color:#84948c}
+#submit.busy{background:#263932;color:white}
+#submit.busy:disabled{background:#dce3de;color:#78847e;cursor:wait}
+#submit svg{width:22px;height:22px;stroke-width:2}
+#starters{display:none}
+.empty #starters{margin-top:21px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#starters button{font-size:13px;border:1px solid var(--line);border-radius:30px;padding:9px 14px;font-weight:500;color:#45534d}
+#starters svg{width:17px;height:17px;color:var(--green)}
+#notice{font-size:13px;color:var(--sub);text-align:center;padding:10px 0 0;overflow-wrap:anywhere}
+#notice:empty{display:none}
+.bad{color:var(--warn)!important}
+dialog{width:min(480px,calc(100vw - 24px));background:white;color:var(--ink);border:none;margin:auto;box-shadow:0 18px 90px #152d2240;border-radius:23px;padding:24px;max-height:90dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#10261c47;backdrop-filter:blur(3px)}
+dialog h2{font-size:22px;line-height:1.25;letter-spacing:-.5px;margin-right:auto}
+dialog h3{font-size:16px;margin-top:17px}
+dialog p,.muted,.hint{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+dialog p{margin:8px 0}
+dialog .row{justify-content:space-between}
+dialog .actions{flex-wrap:wrap;margin-top:12px}
+dialog label{display:block;font-size:13px;font-weight:550;margin:12px 0}
+input:not([type=checkbox]),select{display:block;background:#fff;border:1px solid #cdd8d1;border-radius:10px;font-size:15px;padding:10px;width:100%;font-weight:400;margin-top:5px}
+input[type=checkbox]{accent-color:var(--green);vertical-align:middle}
+dialog form{margin-top:12px}
+dialog .full{width:100%}
+.tabs{display:flex;gap:4px;padding:4px;background:#f0f3ef;margin-top:15px;border-radius:12px}
+.tabs button{flex:1;font-size:13px;border-radius:9px;padding:7px 5px;min-width:0}
+.tabs .chosen{background:#fff;color:var(--green);box-shadow:0 1px 3px #1231}
+#hardware{width:min(540px,calc(100vw - 24px))}
+#checklist{margin-top:12px}
+.pin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;border-top:1px solid var(--line);padding:12px 0;align-items:center;font-size:14px}
+.pin .muted{display:block;font-size:12px;margin-top:3px}
+.pin .actions{margin-top:0;gap:5px}
+.pin button,.compact{padding:6px 10px;border-radius:9px;font-size:13px;background:#f0f3ef}
+.tag{display:inline-flex;border-radius:20px;padding:3px 8px;background:#f3efe4;color:#85642d;font-size:11px;font-weight:550;margin-left:5px}
+.tag.ready{background:var(--mint);color:var(--green)}
+.tag.failed{background:#f9ebe5;color:var(--warn)}
+#test{padding:15px;background:#f3f6f3;border-radius:15px;margin:12px 0}
+#test input[type=number]{min-width:0}
+#test .row label{flex:1}
+#test h3{margin-top:0}
+#liveCheck{position:sticky;top:-24px;background:white;z-index:1;padding:3px 0}
+#liveCheck:empty{display:none}
+.danger{background:#a4412b;color:white}
+button.danger:hover:not(:disabled){background:#873520}
+.net{flex-wrap:wrap;gap:3px 14px;color:var(--sub);font-size:12px;margin:12px 0}
+.net span{overflow-wrap:anywhere}
+@media(max-width:600px){
+header{padding:13px 14px}.brand{font-size:19px}.divider{display:none}
+main{padding:0 12px}.empty{padding-bottom:3vh}.empty #starters{gap:7px;margin-top:13px}
+#starters button{font-size:12px;padding:7px 10px}
+#intro{margin-bottom:15px}#intro p{font-size:14px}#bot{width:130px;height:90px}
+#compose{padding:14px 11px 10px;border-radius:20px}#modelLabel{max-width:105px}
+.bar button{font-size:12px;padding:6px 8px}#linkText{max-width:100px}
+#devices svg{display:none}dialog{padding:18px}#liveCheck{top:-18px}
+.pin{grid-template-columns:1fr}.pin .actions{gap:9px}
+}
+@media(max-height:540px){.empty{justify-content:flex-start;overflow:auto}#bot{display:none}#intro{margin:10px 0}.empty #starters{margin:6px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="chip" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="5"/><path d="M12 7V3m-2 0h4M8 13v2m8-2v2M1 12v4m22-4v4"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M10 14l-1 2 3-1 10-10-2-2z"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M9.4 3l.6-1h4l1 3 2 .9 2.6-1L22 9l-2 2v2l2 2-2.4 4.1-2.6-1-2 .9-1 3h-4l-1-3-2-.9-2.6 1L2 15l2-2v-2L2 9l2.4-4.1L7 6l2-1z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5.5 12q6.5-6 13 0M9 16q3-3 6 0M12 20h.01"/></symbol>
+<symbol id="ble" viewBox="0 0 24 24"><path d="m5 6 13 12-6 4V2l6 4L5 18"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+<symbol id="square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5-13 13-5-5zm3-3 2 2m1-5 2 2m1-5 2 2"/></symbol>
+<symbol id="lamp" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-9 0-8 14-8 14 0 0 5-4 6-4 9H9zm1 4h4"/></symbol>
+<symbol id="walk" viewBox="0 0 24 24"><path d="M8 7c0-4 5-6 6 0l-1 5-5-1zM8 14l4 1-1 3-4-1zm9-1c2-4 5-1 5 2l-1 3-5-1zM16 20l4 1"/></symbol>
+</defs>
+</svg>
+<header>
+ <div class="brand"><span class="mark"><svg><use href="#chip"/></svg></span>Cortex<span class="divider"></span><button class="icon" id="fresh" title="New chat" aria-label="New chat"><svg><use href="#plus"/></svg></button></div>
+ <div class="actions"><button class="icon" id="settings" title="Settings" aria-label="Settings"><svg><use href="#gear"/></svg></button>
+ <button class="solid" id="connect"><svg><use id="connectionIcon" href="#wifi"/></svg><span id="linkText">Connect</span></button></div>
+</header>
+<main class="empty">
+ <section id="intro">
+ <canvas id="bot" width="52" height="36" aria-label="Pixel art HIRO robot"></canvas>
+ <h1>What should we try?</h1>
+ <p>Chat with HIRO, check its sensors or try a movement.</p>
+ </section>
+ <section id="log" role="log" aria-live="polite" aria-label="Conversation"><div id="timeline"></div></section>
+ <div class="composer">
+ <form id="compose">
+ <textarea rows="2" id="draft" placeholder="Ask Cortex anything…" aria-label="Message Cortex" maxlength="1536"></textarea>
+ <div class="bar">
+ <button id="devices" type="button"><svg><use href="#pulse"/></svg>Hardware</button>
+ <button id="model" type="button" title="Model settings"><span id="modelLabel">Select model</span><svg><use href="#chevron"/></svg></button>
+ <button id="submit" type="submit" aria-label="Send" title="Send" disabled><svg><use id="submitIcon" href="#arrow"/></svg></button>
+ </div>
+ </form>
+ <div id="starters">
+ <button data-text="How far away is the nearest object?"><svg><use href="#ruler"/></svg>Measure distance</button>
+ <button data-text="Turn on the green LED."><svg><use href="#lamp"/></svg>Light up the LED</button>
+ <button data-text="Take one step forward."><svg><use href="#walk"/></svg>Take a step</button>
+ </div>
+ <p id="notice" role="status"></p>
+ </div>
+</main>
+<dialog id="connection" aria-labelledby="connectionTitle">
+ <div class="row"><h2 id="connectionTitle">Connect to Cortex</h2><button class="icon close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+ <div id="transport" class="tabs"><button data-via="wifi">Wi-Fi</button><button data-via="ble">Bluetooth</button></div>
+ <p id="guidance"></p>
+ <form id="pairForm">
+ <label>Pairing code<input type="password" id="pairCode" autocomplete="off" required minlength="32" maxlength="32" spellcheck="false" placeholder="32 characters from identity.json"></label>
+ <button class="solid full" id="pair" type="submit">Connect</button>
+ </form>
+ <div class="net" id="addresses"></div>
+ <p role="status" id="pairMessage"></p>
+ <button class="outline" id="disconnect" hidden>Disconnect</button>
+</dialog>
+<dialog id="preferences" aria-labelledby="settingsTitle">
+ <div class="row"><h2 id="settingsTitle">Settings</h2><button class="icon close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+ <div class="tabs" id="tabs"><button data-tab="provider">Model</button><button data-tab="station">Wi-Fi</button><button data-tab="hotspot">Hotspot</button></div>
+ <form id="provider">
+ <label>OpenAI-compatible endpoint<input name="url" type="url" placeholder="https://api.openai.com/v1" maxlength="400" required></label>
+ <label>API key<input name="key" type="password" autocomplete="new-password" maxlength="512"></label>
+ <label><input type="checkbox" name="clear"> Clear stored key</label>
+ <label>Model ID<input name="model" required maxlength="128" placeholder="Provider model name"></label>
+ <label><input type="checkbox" name="tools" checked> Enable hardware tools for this model</label>
+ <button class="solid">Save model</button>
+ </form>
+ <form id="station" hidden>
+ <label>Wi-Fi SSID<input name="ssid" maxlength="32" required></label>
+ <label>Wi-Fi password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="63"></label>
+ <label><input type="checkbox" name="clear"> Open network</label>
+ <p>Cortex will test the 2.4 GHz network before saving. Reconnect after it restarts.</p>
+ <button class="solid">Save Wi-Fi</button>
+ </form>
+ <form id="hotspot" hidden>
+ <label>Network mode<select name="mode"><option value="both">Wi-Fi and hotspot</option><option value="ap">Hotspot only</option><option value="station">Existing Wi-Fi only</option></select></label>
+ <label>Hotspot SSID<input name="apName" maxlength="32" required></label>
+ <label>Hotspot password<input name="apPassword" type="password" autocomplete="new-password" minlength="8" maxlength="63"></label>
+ <p id="rejoin"></p>
+ <button class="solid">Save hotspot</button>
+ </form>
+ <p id="saveStatus" role="status"></p>
+</dialog>
+<dialog id="hardware" aria-labelledby="hardwareTitle">
+ <div class="row"><h2 id="hardwareTitle">Hardware</h2><button class="icon close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+ <div id="liveCheck"></div>
+ <p id="summary"></p>
+ <div id="test" hidden></div>
+ <div id="checklist"></div>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const main = document.querySelector('main');
+const utf8 = new TextEncoder();
+const decode = new TextDecoder();
+function element(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+}
+function button(text, handler, cls = '') {
+    const b = element('button', text, cls);
+    b.type = 'button';
+    b.onclick = handler;
+    return b;
+}
+function showMessage(id, text = '', error = false) {
+    $(id).textContent = text;
+    $(id).classList.toggle('bad', error);
+}
+function drawRobot() {
+    const ctx = $('bot').getContext('2d');
+    function box(x,y,w,h,color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x,y,w,h);
+    }
+    const dark = '#193c34', shade = '#63ab85', light = '#bce8c6', off = '#f4fae9';
+    box(5,32,41,2,'#dce8de');
+    box(8,31,34,4,'#dce8de');
+    for (const x of [12,32,17,37]) {
+        const back = x === 12 || x === 32, y = back ? 20 : 22;
+        box(x,y,5,10,dark);
+        box(x-2,y+8,7,3,dark);
+        box(x+1,y+1,3,6,back ? shade : light);
+        box(x-1,y+9,4,1,shade);
+    }
+    box(7,13,2,6,dark);box(5,11,2,4,dark);box(9,17,4,3,dark);
+    box(10,14,29,11,dark);box(12,12,25,14,dark);
+    box(12,15,24,8,shade);box(13,14,23,7,light);box(14,14,12,2,off);
+    box(14,19,5,5,dark);box(15,20,3,3,shade);box(21,17,1,3,shade);box(23,17,1,3,shade);
+    box(33,3,2,5,dark);box(32,1,4,3,dark);box(33,1,2,2,'#f5bc59');
+    box(25,7,19,15,dark);box(27,5,15,19,dark);box(23,10,23,9,dark);
+    box(26,8,17,13,shade);box(28,7,13,15,light);box(26,9,17,10,light);
+    box(28,7,12,1,off);box(24,11,2,6,shade);box(43,11,2,6,shade);
+    box(28,11,14,8,dark);box(29,10,12,10,dark);
+    box(31,12,2,4,'#c3ffbe');box(38,12,2,4,'#c3ffbe');
+    box(34,17,3,1,'#6abe96');
+    for (const [x,y] of [[12,5],[48,6],[3,23]]) {
+        box(x-1,y,3,1,'#d59b35');box(x,y-2,1,5,'#d59b35');
+    }
+}
+drawRobot();
+
+const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+const randomId = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
+function fromHex(text) {
+    if (text.length % 2 || /[^0-9a-f]/i.test(text)) throw Error('Invalid packet');
+    return Uint8Array.from(text.match(/../g), h => parseInt(h, 16));
+}
+
+const isHosted = location.pathname !== '/' || location.hostname.endsWith('.github.io');
+let via = isHosted ? 'ble' : 'wifi';
+let link, board = {}, saved, pins = [], activity, pending, stopId = '', seen = '';
+let clientId = sessionStorage.getItem('cortex.client') || randomId();
+sessionStorage.setItem('cortex.client', clientId);
+let afterPair, revision, lastPins, socketQueue = Promise.resolve(), polling = false;
+const active = () => !!pending || !!stopId || ['processing','stopping'].includes(board.state);
+const stopping = () => !!stopId || board.state === 'stopping';
+const endState = s => ['stopped','error','done'].includes(s);
+
+async function openBLE() {
+    if (!navigator.bluetooth) throw Error('Web Bluetooth is unavailable. Use the board’s Wi-Fi page or a Bluetooth-capable browser.');
+    const uuid = n => '6e40000' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
+    const device = await navigator.bluetooth.requestDevice({
+        filters:[{services:[uuid(1)]}], optionalServices:[uuid(1)]
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(uuid(1));
+    const rx = await service.getCharacteristic(uuid(2));
+    const tx = await service.getCharacteristic(uuid(3));
+    let buffer = '', waiter;
+    tx.addEventListener('characteristicvaluechanged', e => {
+        buffer += decode.decode(e.target.value);
+        if (buffer.length > 34000) {
+            if (waiter) waiter.reject(Error('Bluetooth message too large.'));
+            buffer = '';
+        }
+        const end = buffer.indexOf('\n');
+        if (end < 0) return;
+        const frame = buffer.slice(0, end).trim();
+        buffer = buffer.slice(end + 1);
+        if (waiter) waiter.resolve(frame);
+    });
+    await tx.startNotifications();
+    device.addEventListener('gattserverdisconnected', () => {
+        if (waiter) waiter.reject(Error('Bluetooth disconnected.'));
+        if (link?.device === device) lost('Bluetooth disconnected.');
+    });
+    return {
+        device,
+        async exchange(frame) {
+            const data = utf8.encode(frame + '\n');
+            buffer = '';
+            let timer;
+            const reply = new Promise((resolve, reject) => {
+                waiter = {resolve,reject};
+                timer = setTimeout(() => reject(Error('Bluetooth response timed out.')), 25000);
+            });
+            try {
+                for (let i = 0; i < data.length; i += 20) {
+                    const part = data.slice(i, i + 20);
+                    if (rx.properties.write) await rx.writeValueWithResponse(part);
+                    else await rx.writeValueWithoutResponse(part);
+                }
+                return await reply;
+            } finally {
+                clearTimeout(timer);
+                waiter = null;
+            }
+        }
+    };
+}
+async function wifiExchange(frame) {
+    const response = await fetch('/rpc', {method:'POST', body:frame, cache:'no-store',
+        signal:AbortSignal.timeout(12000)});
+    if (!response.ok) throw Error('Cortex connection failed.');
+    return response.text();
+}
+
+async function exchange(session, command) {
+    const meta = session.session + '.' + (++session.seq);
+    const payload = {boot:session.boot,client:clientId,time:Math.floor(Date.now()/1000),
+        watch:pending?.id || board.id || '', v:lastPins,received:board.id,seenState:board.state,...command};
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const bytes = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8.encode(meta+'.request')},
+        session.key,utf8.encode(JSON.stringify(payload)));
+    const frame = meta + '.' + toHex(iv) + toHex(new Uint8Array(bytes));
+    const reply = await session.exchange(frame);
+    if (reply === 'unauthorized') throw Error('Check the pairing code for this Cortex.');
+    if (!reply.startsWith(meta + '.')) throw Error('Connection expired. Reconnect to check the current action.');
+    const data = fromHex(reply.slice(meta.length + 1));
+    const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),
+        additionalData:utf8.encode(meta+'.reply')},session.key,data.slice(12));
+    return JSON.parse(decode.decode(clear));
+}
+function rpc(command) {
+    const session = link;
+    const job = socketQueue.then(async () => {
+        if (!session || link !== session) throw Error('Reconnect to Cortex.');
+        let snapshot;
+        try {
+            snapshot = await exchange(session,command);
+        } catch (err) {
+            if (session === link) lost(err.message);
+            throw err;
+        }
+        if (session !== link || snapshot.boot !== session.boot) throw Error('Board changed. Reconnect.');
+        update(snapshot);
+        if (snapshot.error) throw Error(snapshot.error);
+        return snapshot;
+    });
+    socketQueue = job.catch(() => {});
+    return job;
+}
+
+function selectConnection(value) {
+    via = value;
+    for (const b of $('transport').children) b.classList.toggle('chosen', b.dataset.via === via);
+    $('guidance').textContent = via === 'ble' ? 'Choose Cortex in the Bluetooth chooser. The pairing code stays in this browser session.'
+        : isHosted ? 'Join your Cortex hotspot and open http://192.168.42.1/ in this browser, or use the board’s local address.'
+        : 'Use the pairing code generated with your Cortex firmware.';
+    $('pairForm').hidden = !!link || (via === 'wifi' && isHosted);
+    $('pair').textContent = via === 'ble' ? 'Choose Bluetooth device' : 'Connect over Wi-Fi';
+}
+function connect(next) {
+    afterPair = next;
+    $('disconnect').hidden = !link;
+    $('transport').hidden = !!link;
+    showMessage('pairMessage');
+    selectConnection(via);
+    $('connection').showModal();
+}
+function lost(message) {
+    const old = link;
+    link = null;
+    if (pending) pending.uncertain = true;
+    old?.device?.gatt.disconnect();
+    $('linkText').textContent = 'Connect';
+    $('connect').classList.remove('linked');
+    $('addresses').replaceChildren();
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    showMessage('notice',message,true);
+    syncButton();
+}
+
+$('pairForm').onsubmit = async event => {
+    event.preventDefault();
+    if ($('pair').disabled) return;
+    $('pair').disabled = true;
+    showMessage('pairMessage','Connecting…');
+    let session;
+    try {
+        if (!crypto.subtle) throw Error('Open the secure HTTPS page to pair.');
+        const code = $('pairCode').value.trim();
+        if (!/^[0-9a-f]{32}$/i.test(code)) throw Error('Use the 32 hexadecimal characters in identity.json.');
+        session = via === 'ble' ? await openBLE() : {exchange:wifiExchange};
+        const hello = (await session.exchange('CORTEX/1')).split(' ');
+        if (hello[0] !== 'CORTEX/1' || !hello[1] || !hello[2]) throw Error('This device is not running Cortex hardware chat.');
+        session.boot = hello[1];
+        session.session = hello[2];
+        session.seq = 0;
+        session.key = await crypto.subtle.importKey('raw',fromHex(code),'AES-GCM',false,['encrypt','decrypt']);
+        $('pairCode').value = '';
+        lastPins = undefined;
+        const snapshot = await exchange(session,{op:'settings',received:'',seenState:''});
+        if (snapshot.error) throw Error(snapshot.error);
+        const priorStop = sessionStorage.getItem('cortex.stop.'+session.boot);
+        if (board.boot && board.boot !== snapshot.boot) {
+            if (activity) finishMessage('Cortex restarted. The previous action ended.');
+            sessionStorage.removeItem('cortex.stop.'+board.boot);
+            pending = null;
+            stopId = '';
+        }
+        if (priorStop && priorStop === snapshot.id) stopId = priorStop;
+        link = session;
+        $('linkText').textContent = via === 'ble' ? 'Bluetooth' : location.hostname;
+        $('connectionIcon').setAttribute('href', via === 'ble' ? '#ble' : '#wifi');
+        $('connect').classList.add('linked');
+        $('connection').close();
+        showMessage('notice');
+        update(snapshot);
+        if (stopId && board.id === stopId && board.state !== 'stopped') await rpc({op:'stop',id:stopId});
+        const callback = afterPair;
+        afterPair = null;
+        if (callback) callback();
+    } catch (err) {
+        session?.device?.gatt.disconnect();
+        showMessage('pairMessage',err.message,true);
+    } finally {
+        $('pair').disabled = false;
+    }
+};
+$('connect').onclick = () => connect();
+$('disconnect').onclick = () => lost('Disconnected');
+for (const item of $('transport').children) item.onclick = () => selectConnection(item.dataset.via);
+for (const close of document.querySelectorAll('.close')) close.onclick = () => close.closest('dialog').close();
+setInterval(async () => {
+    if (!link || polling) return;
+    polling = true;
+    try { await rpc({op:'poll'}); } catch (e) { showMessage('notice',e.message,true); }
+    finally { polling = false; }
+}, 1150);
+
+function syncButton() {
+    const busy = active();
+    const btn = $('submit');
+    const label = stopping() ? 'Stopping…' : busy ? 'Stop' : 'Send';
+    btn.disabled = stopping() || (busy && !link) || (!busy && (!doHaveDraft() || board.saving));
+    btn.type = busy ? 'button' : 'submit';
+    btn.title = label;
+    btn.setAttribute('aria-label',label);
+    btn.classList.toggle('busy',busy);
+    $('submitIcon').setAttribute('href',busy ? '#square' : '#arrow');
+    $('fresh').disabled = busy;
+    for (const b of document.querySelectorAll('#preferences form button')) b.disabled = busy || !!board.saving;
+}
+
+function message(text, user) {
+    main.classList.remove('empty');
+    const row = element('div','',user ? 'message user' : 'message answer');
+    if (!user) row.append(element('div','Cortex','label'));
+    const body = element('div',text,user ? '' : 'pending');
+    row.append(body);
+    $('timeline').append(row);
+    $('log').scrollTop = $('log').scrollHeight;
+    return body;
+}
+function finishMessage(text) {
+    if (!activity) return;
+    const log = $('log');
+    const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    activity.textContent = text;
+    activity.className = '';
+    activity = null;
+    if (follow) log.scrollTop = log.scrollHeight;
+}
+function update(s) {
+    const previous = board;
+    board = s;
+    if (s.settings) {
+        saved = s.settings;
+        $('modelLabel').textContent = saved.model || 'Select model';
+    }
+    if (s.pins) {
+        pins = s.pins;
+        lastPins = s.v;
+        board.walk = s.walk;
+    } else board.walk = previous.walk;
+    if (s.id && s.id === pending?.id) pending = null;
+    if (s.id === stopId && s.state === 'stopped' && s.event === 'STOPPED') {
+        sessionStorage.removeItem('cortex.stop.'+s.boot);
+        stopId = '';
+    }
+    if (pending && s.id !== pending.id && (s.error || pending.uncertain)) {
+        pending = null;
+        sessionStorage.removeItem('cortex.stop.'+s.boot);
+        stopId = '';
+        finishMessage(s.error || 'The board did not receive this request.');
+    }
+    const visible = s.id && !s.manual && (!pending || pending.id === s.id);
+    if (visible && seen !== s.id) {
+        if (s.question) message(s.question,true);
+        activity = message(s.activity || 'Preparing',false);
+        seen = s.id;
+    }
+    if (visible && activity) {
+        if (endState(s.state) && !stopId) finishMessage(s.result || 'Completed');
+        else activity.textContent = stopping() ? 'Stopping…' : s.activity;
+    }
+    if (s.manual && (previous.state !== s.state || previous.id !== s.id))
+        showMessage('notice',s.result || s.activity,s.state === 'error');
+    if (s.error) showMessage('notice',s.error,true);
+    if ($('hardware').open && (s.pins || previous.state !== s.state || previous.awaiting !== s.awaiting || previous.id !== s.id)) renderHardware();
+    if (s.notice && (s.notice !== previous.notice || s.saving !== previous.saving))
+        showMessage('saveStatus',s.notice);
+    $('addresses').replaceChildren(...['Wi-Fi '+(s.lan || 'offline'), 'Hotspot '+(s.ap || 'off'), 'Model '+s.provider].map(t => element('span',t)));
+    syncButton();
+}
+function doHaveDraft() { return $('draft').value.trim().length > 0; }
+function resize() {
+    $('draft').style.height = 'auto';
+    $('draft').style.height = $('draft').scrollHeight + 'px';
+    syncButton();
+}
+$('draft').oninput = resize;
+$('draft').onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (!active() && !e.repeat) $('compose').requestSubmit();
+    }
+};
+async function start(command) {
+    if (active() || board.saving || !link) return;
+    const id = randomId();
+    pending = {id,ticket:board.ticket};
+    if (command.op === 'chat') {
+        message(command.text,true);
+        activity = message('Sending…',false);
+        seen = id;
+        $('draft').value = '';
+        resize();
+    }
+    syncButton();
+    showMessage('notice');
+    try {
+        await rpc({...command,id,ticket:board.ticket});
+    } catch (error) {
+        if (pending && !link) pending.uncertain = true;
+        showMessage('notice',error.message,true);
+    }
+}
+$('compose').onsubmit = e => {
+    e.preventDefault();
+    if (active() || !doHaveDraft()) return;
+    if (!link) return connect();
+    if (!saved?.url) return openSettings('provider');
+    const text = $('draft').value.trim();
+    if (utf8.encode(text).length > 1536) return showMessage('notice','Use up to 1,536 bytes per message.',true);
+    start({op:'chat',text});
+};
+async function stop() {
+    if (!active() || stopping() || !link) return;
+    stopId = pending?.id || board.id;
+    syncButton();
+    sessionStorage.setItem('cortex.stop.'+board.boot,stopId);
+    if (activity) activity.textContent = 'Stopping…';
+    if ($('hardware').open) renderHardware();
+    try { await rpc({op:'stop',id:stopId}); }
+    catch (err) { showMessage('notice',err.message,true); }
+}
+$('submit').onclick = e => {
+    if (active()) {
+        e.preventDefault();
+        stop();
+    }
+};
+$('fresh').onclick = async () => {
+    if (active()) return;
+    if (link) {
+        try { await rpc({op:'clear'}); } catch (e) { return showMessage('notice',e.message,true); }
+    }
+    $('timeline').replaceChildren();
+    main.classList.add('empty');
+    $('draft').value = '';
+    seen = '';
+    resize();
+    showMessage('notice');
+};
+for (const item of $('starters').children) item.onclick = () => {
+    $('draft').value = item.dataset.text;
+    resize();
+    $('draft').focus();
+};
+
+function tab(name) {
+    for (const b of $('tabs').children) {
+        const selected = name === b.dataset.tab;
+        b.classList.toggle('chosen',selected);
+        $(b.dataset.tab).hidden = !selected;
+    }
+}
+function populate(settings) {
+    revision = settings.revision;
+    for (const form of document.querySelectorAll('#preferences form')) {
+        form.reset();
+        for (const field of form.elements) {
+            if (!field.name) continue;
+            if (field.type === 'password') {
+                const prop = 'has' + field.name[0].toUpperCase() + field.name.slice(1);
+                field.placeholder = settings[prop] ? 'Configured · leave blank to keep' : 'Not set';
+            } else if (field.name in settings) {
+                if (field.type === 'checkbox') field.checked = settings[field.name];
+                else field.value = settings[field.name];
+            }
+        }
+    }
+    rejoinHint();
+}
+async function openSettings(name) {
+    if (!link) return connect(() => openSettings(name));
+    try {
+        const s = await rpc({op:'settings'});
+        tab(name);
+        populate(s.settings);
+        showMessage('saveStatus',s.notice || '');
+        $('preferences').showModal();
+        syncButton();
+    } catch (e) { showMessage('notice',e.message,true); }
+}
+function rejoinHint() {
+    const fields = $('hotspot').elements;
+    $('rejoin').textContent = fields.mode.value === 'station'
+        ? 'After restart, reconnect through your router or Bluetooth.'
+        : 'After restart, join ' + fields.apName.value + ' and reopen the board address.';
+}
+$('hotspot').oninput = rejoinHint;
+$('settings').onclick = $('model').onclick = () => openSettings('provider');
+for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.tab);
+$('preferences').onclose = () => {
+    for (const input of $('preferences').querySelectorAll('input[type=password]')) input.value = '';
+};
+for (const form of document.querySelectorAll('#preferences form')) {
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (active() || board.saving) return;
+        const changes = {group:form.id,op:'save',revision};
+        for (const input of form.elements) {
+            if (!input.name || input.name === 'clear') continue;
+            if (input.type === 'password') {
+                if (form.elements.clear?.checked) changes[input.name] = '';
+                else if (input.value) changes[input.name] = input.value;
+                input.value = '';
+            } else if (input.type === 'checkbox') changes[input.name] = input.checked;
+            else changes[input.name] = ['url','model'].includes(input.name) ? input.value.trim() : input.value;
+        }
+        showMessage('saveStatus','Saving…');
+        try {
+            const s = await rpc(changes);
+            if (s.saving) showMessage('saveStatus', s.notice + ' Reconnect after restart.');
+            else {
+                const refreshed = await rpc({op:'settings'});
+                populate(refreshed.settings);
+                showMessage('saveStatus','Saved on Cortex');
+            }
+        } catch (err) { showMessage('saveStatus',err.message,true); }
+    };
+}
+
+const jointNames = ['Left front leg','Left front shoulder','Left back shoulder','Left back leg',
+                    'Right front leg','Right front shoulder','Right back shoulder','Right back leg'];
+function manual(name,args = {}) {
+    start({op:'manual',name,args});
+}
+function openHardware() {
+    if (!link) return connect(openHardware);
+    $('hardware').showModal();
+    renderHardware();
+}
+$('devices').onclick = openHardware;
+function testPin(pin, move = false) {
+    const box = $('test');
+    const [name,gpio,,,min,neutral,max] = pins[pin];
+    box.replaceChildren(element('h3',name + ' · GP' + gpio));
+    box.hidden = false;
+    const form = document.createElement('form');
+    const command = {op:'check',pin};
+    const checkbox = (caption,required) => {
+        const label = element('label');
+        const check = element('input');
+        check.type = 'checkbox';
+        check.required = required;
+        label.append(check, ' '+caption);
+        form.append(label);
+        return check;
+    };
+    const fields = element('div','','row');
+    function angle(caption,low,high,value) {
+        const input = element('input');
+        input.type = 'number';
+        input.required = true;
+        input.min = low;
+        input.max = high;
+        if (value != null) input.value = value;
+        const label = element('label',caption);
+        label.append(input);
+        fields.append(label);
+        return input;
+    }
+    let supported, drive, low, mid, high, target;
+    if (move) {
+        target = angle('Angle ('+min+'–'+max+'°)',min,max,neutral);
+        form.append(fields);
+    } else if (pin >= 11) {
+        form.append(element('p','Use calibrated angles for this joint. The test moves 3° from neutral and returns.'));
+        low = angle('Minimum',0,174,min);
+        mid = angle('Neutral',3,177,neutral);
+        high = angle('Maximum',6,180,max);
+        form.append(fields);
+        supported = checkbox('The robot is supported and the joint can move freely.',true);
+    } else if (pin >= 7) {
+        drive = checkbox('AD0 is connected to GP15 and can be driven. Test both addresses.',false);
+        form.append(element('p','Leave unchecked for a strapped or unknown AD0 connection.'));
+    } else if (pin >= 5) {
+        checkbox('A target is in range and the echo signal is compatible with the board.',true);
+    } else if (pin >= 3) {
+        form.append(element('p','Start, then press and release '+name+' within 12 seconds.'));
+    } else form.append(element('p','Check that only the '+name.toLowerCase()+' channel lights up.'));
+    const buttons = element('div','','actions');
+    const go = element('button',move ? 'Move joint' : 'Start check','solid');
+    go.type = 'submit';
+    buttons.append(go,button('Cancel',() => box.hidden = true,'outline'));
+    form.append(buttons);
+    form.onsubmit = e => {
+        e.preventDefault();
+        if (active()) return;
+        if (supported) Object.assign(command,{min:+low.value,neutral:+mid.value,max:+high.value,supported:supported.checked});
+        if (drive) command.drive = drive.checked;
+        box.hidden = true;
+        if (move) manual('move_joint',{target:name,angle:+target.value});
+        else start(command);
+    };
+    box.append(form);
+    box.scrollIntoView({block:'nearest'});
+}
+async function confirmCheck(pass) {
+    try { await rpc({op:'confirm',pin:board.awaiting,pass,id:board.id}); }
+    catch (e) { showMessage('notice',e.message,true); }
+}
+function renderHardware() {
+    const count = pins.filter(p => p[2] === 'ready').length;
+    $('summary').textContent = count + ' of ' + pins.length + ' signals verified';
+    const live = $('liveCheck');
+    live.replaceChildren();
+    if (active()) {
+        $('test').hidden = true;
+        const text = board.awaiting >= 0 ? 'Did '+pins[board.awaiting][0]+' work as expected?' :
+            board.activity || 'Processing';
+        live.append(element('p',stopping() ? 'Stopping…' : text));
+        const actions = element('div','','actions');
+        if (board.awaiting >= 0 && board.mine && !stopping()) {
+            actions.append(button('Yes',() => confirmCheck(true),'solid'),button('No',() => confirmCheck(false),'outline'));
+        }
+        const halt = button(stopping() ? 'Stopping…' : 'Stop',stop,'danger');
+        halt.disabled = stopping();
+        actions.append(halt);
+        live.append(actions);
+    } else if (board.manual && board.result) {
+        live.append(element('p',board.result,board.state === 'error' ? 'bad' : ''));
+    }
+    const rows = $('checklist');
+    rows.replaceChildren();
+    pins.forEach(([name,gpio,health,detail],i) => {
+        const row = element('div','','pin');
+        const info = element('div',name+' · GP'+gpio);
+        info.append(element('span',health,'tag '+health),element('span',(i >= 11 ? jointNames[i-11]+' · ' : '')+detail,'muted'));
+        const actions = element('div','','actions');
+        actions.append(button('Check',() => testPin(i)));
+        if (health === 'ready') {
+            if (i < 3) actions.append(button('On',() => manual('set_led',{target:name,on:true})),
+                                      button('Off',() => manual('set_led',{target:name,on:false})));
+            else if (i <= 4) actions.append(button('Read',() => manual('read_button',{target:name})));
+            else if (i === 5 && pins[6][2] === 'ready') actions.append(button('Read',() => manual('read_distance')));
+            else if (i === 7 && pins[8][2] === 'ready') actions.append(button('Read',() => manual('read_imu')));
+            else if (i >= 11) actions.append(button('Move',() => testPin(i,true)));
+        }
+        row.append(info,actions);
+        rows.append(row);
+    });
+    if (board.walk) {
+        const actions = element('div','','actions');
+        for (const direction of ['forward','backward','left','right'])
+            actions.append(button(direction,() => manual('gait',{direction}),'outline'));
+        rows.append(actions);
+    }
+    for (const b of rows.querySelectorAll('button')) b.disabled = active() || board.saving;
+}
+syncButton();
+</script>
+</body>
+</html>
